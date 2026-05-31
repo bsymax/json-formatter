@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JSON Formatter — Format, Validate &amp; Minify JSON Online</title>
+  <meta name="description" content="Free online JSON formatter. Format, validate, and minify JSON with syntax highlighting. Perfect for developers debugging API responses and configuration files.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: { 50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe', 300: '#93c5fd', 400: '#60a5fa', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8', 800: '#1e40af', 900: '#1e3a8a' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+
+    /* Syntax highlighting for output */
+    .json-output .key { color: #0550ae; }
+    .json-output .string { color: #0a3069; }
+    .json-output .number { color: #0550ae; }
+    .json-output .boolean { color: #cf222e; }
+    .json-output .null { color: #8250df; }
+    .json-output .bracket { color: #57606a; }
+    .json-output .colon { color: #24292f; }
+    .json-output .comma { color: #24292f; }
+
+    .dark .json-output .key { color: #79c0ff; }
+    .dark .json-output .string { color: #a5d6ff; }
+    .dark .json-output .number { color: #79c0ff; }
+    .dark .json-output .boolean { color: #ff7b72; }
+    .dark .json-output .null { color: #d2a8ff; }
+    .dark .json-output .bracket { color: #8b949e; }
+    .dark .json-output .colon { color: #c9d1d9; }
+    .dark .json-output .comma { color: #c9d1d9; }
+
+    .json-output {
+      font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    /* Smooth animations */
+    .toast-enter { animation: slideIn 0.25s ease-out; }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Custom scrollbar */
+    #output::-webkit-scrollbar, #input::-webkit-scrollbar { width: 6px; height: 6px; }
+    #output::-webkit-scrollbar-track, #input::-webkit-scrollbar-track { background: transparent; }
+    #output::-webkit-scrollbar-thumb, #input::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+    .dark #output::-webkit-scrollbar-thumb, .dark #input::-webkit-scrollbar-thumb { background: #4b5563; }
+
+    /* Line numbers */
+    .line-numbers {
+      font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: right;
+      user-select: none;
+      color: #9ca3af;
+      padding-right: 12px;
+      border-right: 1px solid #e5e7eb;
+      min-width: 3rem;
+      white-space: pre;
+    }
+    .dark .line-numbers {
+      color: #6b7280;
+      border-right-color: #374151;
+    }
+  </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 min-h-screen transition-colors">
+
+  <!-- Header -->
+  <header class="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-7 h-7 bg-primary-500 rounded-lg flex items-center justify-center text-white text-xs font-bold">{}</div>
+        <h1 class="text-lg font-semibold tracking-tight">JSON Formatter</h1>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-xs text-gray-400 dark:text-gray-500 hidden sm:inline" id="stats"></span>
+        <button id="themeToggle" class="w-9 h-9 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center justify-center text-gray-500 dark:text-yellow-400" title="Toggle theme">
+          <svg class="w-5 h-5 dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          <svg class="w-5 h-5 hidden dark:block drop-shadow-[0_0_6px_rgba(250,204,21,0.6)]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M12 8a4 4 0 100 8 4 4 0 000-8z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="max-w-6xl mx-auto px-4 py-5">
+    <!-- Notification -->
+    <div id="toast" class="fixed top-4 right-4 z-50 hidden"></div>
+
+    <!-- Error bar -->
+    <div id="errorBar" class="hidden mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm"></div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Input panel -->
+      <div class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col">
+        <div class="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 dark:border-gray-800">
+          <label for="input" class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Input</label>
+          <div class="flex items-center gap-2">
+            <button id="loadSample" class="text-xs text-primary-600 dark:text-primary-400 hover:underline">Load Sample</button>
+            <button id="clearInput" class="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">Clear</button>
+          </div>
+        </div>
+        <div class="flex-1 flex relative">
+          <div id="inputLineNumbers" class="line-numbers p-4 bg-gray-50/50 dark:bg-gray-900/50 overflow-hidden"></div>
+          <textarea id="input" class="flex-1 p-4 bg-transparent font-mono text-sm leading-6 outline-none resize-none border-0 min-h-[300px] lg:min-h-[400px]" placeholder='Paste your JSON here...
+
+Example:
+{"name":"John","age":30,"city":"New York"}' spellcheck="false"></textarea>
+        </div>
+        <div class="flex items-center gap-2 px-4 py-2.5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50">
+          <select id="indentSize" class="text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded px-2 py-1 outline-none focus:ring-1 focus:ring-primary-500">
+            <option value="2">2 spaces</option>
+            <option value="4" selected>4 spaces</option>
+            <option value="8">8 spaces</option>
+            <option value="1">Tab</option>
+          </select>
+          <button id="formatBtn" class="ml-auto px-4 py-1.5 bg-primary-500 hover:bg-primary-600 text-white text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"/></svg>
+            Format
+          </button>
+          <button id="minifyBtn" class="px-3 py-1.5 border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            Minify
+          </button>
+        </div>
+      </div>
+
+      <!-- Output panel -->
+      <div class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col">
+        <div class="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 dark:border-gray-800">
+          <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Output</span>
+          <button id="copyBtn" class="flex items-center gap-1 px-3 py-1 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span id="copyLabel">Copy</span>
+          </button>
+        </div>
+        <div class="flex-1 flex relative">
+          <div id="outputLineNumbers" class="line-numbers p-4 bg-gray-50/50 dark:bg-gray-900/50"></div>
+          <div id="output" class="json-output flex-1 p-4 overflow-auto min-h-[300px] lg:min-h-[400px]">
+            <span class="text-gray-300 dark:text-gray-600 text-sm">Your formatted JSON will appear here...</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 px-4 py-2.5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50 text-xs text-gray-400 dark:text-gray-500">
+          <span id="inputStats">Input: 0 chars, 0 lines</span>
+          <span class="text-gray-300 dark:text-gray-700">|</span>
+          <span id="outputStats">Output: 0 chars, 0 lines</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Features strip -->
+    <div class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs text-gray-500 dark:text-gray-400">
+      <div class="p-3 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+        <div class="text-lg mb-0.5">✅</div>
+        <div>Validate JSON</div>
+      </div>
+      <div class="p-3 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+        <div class="text-lg mb-0.5">🎨</div>
+        <div>Syntax Highlighting</div>
+      </div>
+      <div class="p-3 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+        <div class="text-lg mb-0.5">📋</div>
+        <div>One-Click Copy</div>
+      </div>
+      <div class="p-3 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+        <div class="text-lg mb-0.5">⚡</div>
+        <div>100% Free &amp; Local</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="mt-10 border-t border-gray-200 dark:border-gray-800 py-6 text-center text-xs text-gray-400 dark:text-gray-600">
+    <p>JSON Formatter — No data uploaded to server. Everything runs locally in your browser.</p>
+  </footer>
+
+  <script>
+    const $ = id => document.getElementById(id)
+    const input = $('input')
+    const output = $('output')
+    const formatBtn = $('formatBtn')
+    const minifyBtn = $('minifyBtn')
+    const copyBtn = $('copyBtn')
+    const copyLabel = $('copyLabel')
+    const errorBar = $('errorBar')
+    const toast = $('toast')
+    const indentSize = $('indentSize')
+    const inputStats = $('inputStats')
+    const outputStats = $('outputStats')
+    const stats = $('stats')
+    const inputLineNumbers = $('inputLineNumbers')
+    const outputLineNumbers = $('outputLineNumbers')
+    const themeToggle = $('themeToggle')
+    const loadSample = $('loadSample')
+    const clearInput = $('clearInput')
+
+    // --- Dark mode ---
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle('dark', dark)
+      localStorage.setItem('theme', dark ? 'dark' : 'light')
+    }
+    themeToggle.addEventListener('click', () => applyTheme(!document.documentElement.classList.contains('dark')))
+    applyTheme(localStorage.getItem('theme') === 'dark')
+
+    // --- Toast ---
+    let toastTimer
+    function showToast(msg) {
+      toast.innerHTML = `<div class="toast-enter px-4 py-2 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-sm shadow-lg">${msg}</div>`
+      toast.classList.remove('hidden')
+      clearTimeout(toastTimer)
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2000)
+    }
+
+    // --- Syntax highlight ---
+    function highlightJSON(text) {
+      return text.replace(/("(?:\\.|[^"\\])*")\s*:/g, '<span class="key">$1</span>:')
+        .replace(/:(\s*)("(?:\\.|[^"\\])*")/g, ':$1<span class="string">$2</span>')
+        .replace(/:(\s*)(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g, ':$1<span class="number">$2</span>')
+        .replace(/:(\s*)(true|false)/g, ':$1<span class="boolean">$2</span>')
+        .replace(/:(\s*)(null)/g, ':$1<span class="null">$2</span>')
+        .replace(/([{}[\]])/g, '<span class="bracket">$1</span>')
+        .replace(/,/g, '<span class="comma">,</span>')
+    }
+
+    // --- Line numbers ---
+    function lineNumbers(count) {
+      return Array.from({ length: count || 1 }, (_, i) => i + 1).join('\n')
+    }
+
+    function updateLineNumbers() {
+      const lines = (input.value.match(/\n/g) || []).length + 1
+      inputLineNumbers.textContent = lineNumbers(lines)
+      const outLines = (output.textContent.match(/\n/g) || []).length + 1
+      outputLineNumbers.textContent = lineNumbers(outLines)
+    }
+
+    input.addEventListener('input', updateLineNumbers)
+    input.addEventListener('scroll', () => {
+      inputLineNumbers.parentElement.scrollTop = input.scrollTop
+    })
+
+    output.addEventListener('scroll', () => {
+      outputLineNumbers.parentElement.scrollTop = output.scrollTop
+    })
+
+    // --- Stats ---
+    function updateStats(text, parsed) {
+      const chars = text.length
+      const lines = text ? (text.match(/\n/g) || []).length + 1 : 0
+      inputStats.textContent = `Input: ${chars.toLocaleString()} chars, ${lines} lines`
+
+      if (parsed !== undefined) {
+        const outText = JSON.stringify(parsed, null, 2)
+        const outChars = outText.length
+        const outLines = outText.match(/\n/g).length + 1
+        outputStats.textContent = `Output: ${outChars.toLocaleString()} chars, ${outLines} lines`
+      }
+    }
+
+    // --- Error ---
+    function showError(msg) {
+      errorBar.textContent = msg
+      errorBar.classList.remove('hidden')
+    }
+
+    function hideError() {
+      errorBar.classList.add('hidden')
+    }
+
+    // --- Format ---
+    function formatJSON(text, indent) {
+      const parsed = JSON.parse(text)
+      const formatted = JSON.stringify(parsed, null, indent)
+      return { parsed, formatted }
+    }
+
+    function doFormat() {
+      hideError()
+      const text = input.value.trim()
+      if (!text) { showError('Please paste or type JSON first.'); return }
+
+      const indent = indentSize.value === '1' ? '\t' : parseInt(indentSize.value)
+
+      try {
+        const { parsed, formatted } = formatJSON(text, indent)
+        output.innerHTML = highlightJSON(formatted)
+        output.classList.remove('text-gray-300')
+        copyBtn.disabled = false
+        updateStats(text, parsed)
+        updateLineNumbers()
+      } catch (e) {
+        const match = e.message.match(/position (\d+)/)
+        let pos = match ? parseInt(match[1]) : -1
+        // Try to show context around the error
+        let detail = e.message
+        if (pos >= 0) {
+          const lines = text.slice(0, pos).split('\n')
+          const line = lines.length
+          const col = lines[lines.length - 1].length + 1
+          detail = `Line ${line}, Column ${col}: ${e.message}`
+        }
+        showError(`❌ Invalid JSON — ${detail}`)
+        output.textContent = ''
+        output.classList.add('text-gray-300')
+        copyBtn.disabled = true
+        updateStats(text)
+        updateLineNumbers()
+      }
+    }
+
+    formatBtn.addEventListener('click', doFormat)
+
+    // --- Minify ---
+    function doMinify() {
+      hideError()
+      const text = input.value.trim()
+      if (!text) { showError('Please paste or type JSON first.'); return }
+
+      try {
+        const parsed = JSON.parse(text)
+        const minified = JSON.stringify(parsed)
+        output.innerHTML = highlightJSON(minified)
+        output.classList.remove('text-gray-300')
+        copyBtn.disabled = false
+        updateStats(text, parsed)
+        updateLineNumbers()
+      } catch (e) {
+        showError(`❌ Invalid JSON — ${e.message}`)
+        output.textContent = ''
+        output.classList.add('text-gray-300')
+        copyBtn.disabled = true
+        updateStats(text)
+        updateLineNumbers()
+      }
+    }
+
+    minifyBtn.addEventListener('click', doMinify)
+
+    // --- Copy ---
+    copyBtn.addEventListener('click', async () => {
+      const text = output.textContent
+      if (!text) return
+      try {
+        await navigator.clipboard.writeText(text)
+        copyLabel.textContent = 'Copied!'
+        setTimeout(() => copyLabel.textContent = 'Copy', 1500)
+      } catch {
+        // Fallback
+        const ta = document.createElement('textarea')
+        ta.value = text
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        ta.remove()
+        showToast('Copied to clipboard!')
+      }
+    })
+
+    // --- Sample ---
+    loadSample.addEventListener('click', () => {
+      const sample = {
+        name: "JSON Formatter",
+        version: "1.0.0",
+        description: "A free online tool to format, validate and minify JSON",
+        features: ["Syntax Highlighting", "Error Detection", "Copy to Clipboard", "Dark Mode"],
+        stats: { users: 15243, rating: 4.8, isActive: true, support: null }
+      }
+      input.value = JSON.stringify(sample)
+      updateLineNumbers()
+      doFormat()
+    })
+
+    // --- Clear ---
+    clearInput.addEventListener('click', () => {
+      input.value = ''
+      output.innerHTML = '<span class="text-gray-300 dark:text-gray-600 text-sm">Your formatted JSON will appear here...</span>'
+      output.classList.add('text-gray-300')
+      copyBtn.disabled = true
+      hideError()
+      updateStats('')
+      updateLineNumbers()
+    })
+
+    // --- Keyboard shortcut ---
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault()
+        doFormat()
+      }
+    })
+
+    // --- Init ---
+    updateStats('')
+    updateLineNumbers()
+
+    // --- Auto-detect paste ---
+    input.addEventListener('paste', () => {
+      setTimeout(() => {
+        const text = input.value.trim()
+        if (!text) return
+        try {
+          JSON.parse(text)
+          doFormat()
+        } catch { /* wait for format button */ }
+      }, 50)
+    })
+
+    // --- Enter triggers format ---
+    // (Using Ctrl+Enter, not plain Enter — Enter is for multi-line editing)
+  </script>
+</body>
+</html>
